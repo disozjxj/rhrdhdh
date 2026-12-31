@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Решения">
+<meta name="theme-color" content="#0B0B0B">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Решения</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--k:#0B0B0B;--c:#EEF2CC;--card:#1A1A1A}
+html,body{background:var(--k);min-height:100%}
+body{font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;color:var(--c);-webkit-font-smoothing:antialiased}
+body.light{background:var(--c);color:var(--k)}
+#app{max-width:480px;margin:0 auto;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 14px)}
+button,input,textarea{font:inherit;color:inherit;background:none;border:0;outline:0}
+button{cursor:pointer}
+button:active{transform:scale(.98);opacity:.85}
+h1{font-size:30px;font-weight:700;letter-spacing:-.4px;overflow-wrap:anywhere}
+.mut{opacity:.6;font-size:15px}
+.level{display:block;width:100%;text-align:left;margin:10px 0 16px}
+.bar{height:5px;border-radius:3px;background:#2A2A2A;margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c)}
+.cap{font-size:14px;opacity:.55;margin:6px 4px 8px}
+.card{display:block;width:100%;text-align:left;background:var(--card);border-radius:18px;padding:14px 14px;margin-bottom:10px;overflow-wrap:anywhere}
+.card b{display:block;font-weight:600;font-size:18px}
+.card small{display:block;font-size:15px;opacity:.6}
+.card.due small{color:#FF8D80;opacity:1}
+.card.hot{background:var(--c);color:var(--k)}
+.card.hot small{opacity:.8}
+.card.hot.due small{color:#A8322A}
+.dock{position:sticky;bottom:calc(env(safe-area-inset-bottom) + 10px);margin-top:auto;padding-top:14px}
+.big{display:block;width:100%;border-radius:40px;background:var(--c);color:var(--k);height:58px;font-size:34px;font-weight:300;line-height:1}
+.light .big{background:var(--k);color:var(--c);font-size:17px;font-weight:600}
+.back{align-self:flex-start;opacity:.6;font-size:16px;padding:6px 10px 6px 0}
+.top{display:flex;justify-content:space-between;align-items:center}
+.more{font-size:24px;opacity:.6;padding:0 6px}
+.wave{width:100%;height:64px;display:block;margin:14px 0 4px}
+.thread{border-left:3px solid var(--k);margin:18px 0 6px 7px;padding-left:15px}
+.ev{display:block;width:100%;text-align:left;margin-bottom:22px;overflow-wrap:anywhere;white-space:pre-wrap}
+.ev:last-child{margin-bottom:0}
+.ev small{display:block;font-size:15px;opacity:.55}
+.ev.neg small{color:#A8322A;opacity:1}
+.q{text-align:center;font-size:16px;margin:18px 0 10px}
+.row{display:flex;gap:9px}
+.pill{flex:1;border:1.5px solid var(--k);border-radius:30px;padding:10px 6px;font-size:16px;text-align:center}
+.pill.on{background:var(--k);color:var(--c)}
+.link{display:block;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid #0b0b0b22;font-size:16px}
+.field{display:block;margin-top:20px}
+.field span{display:block;font-size:14px;opacity:.55;margin-bottom:4px}
+textarea,.field input[type=text]{width:100%;resize:none;border-bottom:1.5px solid #0b0b0b33;padding:4px 0 8px;font-size:19px;border-radius:0}
+textarea.title{font-size:28px;font-weight:700}
+::placeholder{color:#0b0b0b55}
+.conf{font-size:52px;font-weight:700;letter-spacing:-1px}
+input[type=range]{width:100%;accent-color:var(--k)}
+.wrap{flex-wrap:wrap}.wrap .pill{flex:1 0 28%}
+.num{font-size:64px;font-weight:700;letter-spacing:-2px;line-height:1.1}
+.stat{margin-top:28px}
+.ghost{display:block;width:100%;border:1.5px solid #eef2cc55;border-radius:30px;padding:12px;margin-top:10px}
+.empty{text-align:center;opacity:.6;margin:60px 20px}
+.err{color:#A8322A;font-size:15px;min-height:22px;margin-top:8px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+const KEY='decisions.v1',HOUR=36e5,DAY=864e5;
+let db={items:[]},view={name:'list'},draft={};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.items))db=s}catch(e){}
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const find=id=>db.items.find(d=>d.id===id);
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Не получилось сохранить: память браузера переполнена или недоступна.')}}
+function plural(n,a,b,c){const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
+const due=d=>d.remind&&d.remind<=Date.now()&&!d.result;
+const cardLevel=d=>Math.max(1,Math.ceil(d.events.length/2));
+const xp=()=>db.items.reduce((s,d)=>s+d.events.length*10+(d.result?15:0),0);
+const level=()=>Math.floor(xp()/50)+1;
+const midnight=t=>new Date(t).setHours(0,0,0,0);
+function when(d,t){const diff=t-d.created,days=Math.round((midnight(t)-midnight(d.created))/DAY);
+ if(days>0)return 'День '+(days+1);
+ if(diff<HOUR){const m=Math.max(1,Math.round(diff/6e4));return 'Через '+m+' мин'}
+ const h=Math.round(diff/HOUR);return h===1?'Через час':'Через '+h+' '+plural(h,'час','часа','часов')}
+function ago(t){const n=Math.round((midnight(Date.now())-midnight(t))/DAY);return n<=0?'сегодня':n===1?'вчера':n+' '+plural(n,'день','дня','дней')+' назад'}
+function wave(d){
+ const ev=d.events.slice(-24),slots=Math.max(16,ev.length+2),step=320/slots;let v=0,out='';
+ for(let i=0;i<slots;i++){const e=ev[i-1];const x=(i*step+step/2).toFixed(1);
+  if(!e){out+=`<path d="M${x} 32v0" opacity="${i===0?1:.25}"/>`;continue}
+  const h=e.sign?Math.min(28,14+Math.abs(v+=e.sign)*4):0;
+  out+=`<path d="M${x} 32v${-e.sign*h}"${e.sign<0?' stroke="#A8322A"':''}/>`}
+ return `<svg class="wave" viewBox="0 0 320 64" role="img" aria-label="Волна решения"><g stroke="#0B0B0B" stroke-width="6" stroke-linecap="round">${out}</g></svg>`}
+function theme(light){document.body.className=light?'light':'';document.querySelector('meta[name=theme-color]').content=light?'#EEF2CC':'#0B0B0B'}
+function go(name,id,extra){view={name,id,...extra};draft={};render();scrollTo(0,0)}
+
+function card(d,hot){const n=d.events.length;
+ const sub=due(d)?'пора проверить':d.result?{yes:'сбылось',half:'сбылось частично',no:'не сбылось'}[d.result]:n+' '+plural(n,'запись','записи','записей')+' · ур. '+cardLevel(d);
+ return `<button class="card${hot?' hot':''}${due(d)?' due':''}" data-a="open" data-id="${d.id}"><b>${esc(d.title)}</b><small>${sub}</small></button>`}
+
+const screens={
+list(){theme(false);
+ const last=d=>d.events.length?d.events[d.events.length-1].t:d.created;
+ const all=[...db.items].sort((a,b)=>last(b)-last(a));
+ const wait=all.filter(due),rest=all.filter(d=>!due(d)&&!d.result),done=all.filter(d=>!due(d)&&d.result);
+ const n=all.length,first=(wait[0]||rest[0]||{}).id;
+ let h=`<h1>Решения</h1><button class="level" data-a="stats"><span class="mut">Уровень ${level()} · ${n} ${plural(n,'нить','нити','нитей')}</span><div class="bar"><i style="width:${xp()%50*2}%"></i></div></button>`;
+ if(!n)h+='<p class="empty">Пока пусто.<br>Нажми «+» и запиши первое решение.</p>';
+ const sec=(t,l)=>l.length?(t?`<div class="cap">${t}</div>`:'')+l.map(d=>card(d,d.id===first)).join(''):'';
+ h+=sec(wait.length?'Ждут ответа':'',wait)+sec(wait.length?'В работе':'',rest)+sec('С итогом',done);
+ return h+`<div class="dock"><button class="big" data-a="new" aria-label="Новое решение">+</button></div>`},
+
+detail(){const d=find(view.id);if(!d)return screens.list();theme(true);
+ const parent=d.parent&&find(d.parent),kids=db.items.filter(x=>x.parent===d.id);
+ return `<div class="top"><button class="back" data-a="list">← ${ago(d.created)}</button><button class="more" data-a="edit" aria-label="Изменить">⋯</button></div>
+ <h1>${esc(d.title)}</h1>
+ ${d.expect?`<p class="mut">Жду: ${esc(d.expect)} · ${d.conf}%</p>`:''}
+ ${d.why?`<p class="mut">Почему: ${esc(d.why)}</p>`:''}
+ ${wave(d)}
+ <div class="thread"><div class="ev"><small>Старт</small>Принял решение</div>
+ ${d.events.map((e,i)=>`<button class="ev${e.sign<0?' neg':''}" data-a="event" data-i="${i}"><small>${when(d,e.t)}${e.sign?' · '+(e.sign>0?'плюс':'минус'):''}</small>${esc(e.text)}</button>`).join('')}</div>
+ <p class="q">Решение окупается?</p>
+ <div class="row"><button class="pill${d.pays===false?' on':''}" data-a="pays" data-v="0" aria-pressed="${d.pays===false}">Нет</button><button class="pill${d.pays===true?' on':''}" data-a="pays" data-v="1" aria-pressed="${d.pays===true}">Да</button></div>
+ <p class="q">${d.expect?'Ожидание сбылось?':'Итог решения'}</p>
+ <div class="row">${[['yes','Сбылось'],['half','Частично'],['no','Нет']].map(([v,t])=>`<button class="pill${d.result===v?' on':''}" data-a="result" data-v="${v}" aria-pressed="${d.result===v}">${t}</button>`).join('')}</div>
+ <div style="margin-top:20px">
+ ${parent?`<button class="link" data-a="open" data-id="${parent.id}">↑ Выросло из: ${esc(parent.title)}</button>`:''}
+ ${kids.map(k=>`<button class="link" data-a="open" data-id="${k.id}">↳ Породило: ${esc(k.title)}</button>`).join('')}
+ <button class="link" data-a="branch">+ Новое решение отсюда</button></div>
+ <div class="dock"><button class="big" data-a="add">Что было дальше</button></div>`},
+
+form(){const d=view.id&&find(view.id);theme(true);
+ if(draft.conf===undefined)draft={conf:d?d.conf:70,days:d?null:7};
+ const parent=view.parent&&find(view.parent);
+ return `<button class="back" data-a="cancel">← Отмена</button>
+ <p class="mut">${d?'Изменить решение':parent?'Ветка от «'+esc(parent.title)+'»':'Новое решение'}</p>
+ <label class="field"><span>Что решил</span><textarea class="title" id="title" rows="2" maxlength="140" placeholder="Начать бегать">${d?esc(d.title):''}</textarea></label>
+ <label class="field"><span>Почему</span><textarea id="why" rows="2" placeholder="Необязательно">${d?esc(d.why):''}</textarea></label>
+ <label class="field"><span>Чего жду</span><input type="text" id="expect" placeholder="Больше энергии" value="${d?esc(d.expect):''}"></label>
+ <label class="field"><span>Насколько уверен</span><div class="conf" id="confv">${draft.conf}%</div><input type="range" id="conf" min="0" max="100" step="10" value="${draft.conf}"></label>
+ ${reminder(d)}
+ <p class="err" id="err" aria-live="polite"></p>
+ ${d?'<button class="link" data-a="delete" style="color:#A8322A">Удалить решение</button>':''}
+ <div class="dock"><button class="big" data-a="save">Сохранить</button></div>`},
+
+entry(){const d=find(view.id);theme(true);const e=view.i!=null?d.events[view.i]:null;
+ if(draft.sign===undefined)draft={sign:e?e.sign:0,days:null};
+ return `<button class="back" data-a="cancel">← Отмена</button>
+ <p class="mut">${esc(d.title)}</p><h1>Что было дальше?</h1>
+ <label class="field"><span>К чему это привело</span><textarea id="text" rows="4" placeholder="Купил кроссовки">${e?esc(e.text):''}</textarea></label>
+ <div class="field"><span>Это</span><div class="row">${[[1,'↑ Плюс'],[0,'Ровно'],[-1,'↓ Минус']].map(([v,t])=>`<button class="pill${draft.sign===v?' on':''}" data-a="sign" data-v="${v}" aria-pressed="${draft.sign===v}">${t}</button>`).join('')}</div></div>
+ ${e?'':reminder()}
+ <p class="err" id="err" aria-live="polite"></p>
+ ${e?'<button class="link" data-a="delev" style="color:#A8322A">Удалить запись</button>':''}
+ <div class="dock"><button class="big" data-a="saveev">Сохранить</button></div>`},
+
+stats(){theme(false);
+ const closed=db.items.filter(d=>d.result);
+ const hit=closed.length?Math.round(closed.reduce((s,d)=>s+({yes:1,half:.5,no:0}[d.result]),0)/closed.length*100):null;
+ const sure=closed.length?Math.round(closed.reduce((s,d)=>s+d.conf,0)/closed.length):null;
+ const longest=Math.max(0,...db.items.map(d=>d.events.length));
+ const open=db.items.length-closed.length,left=50-xp()%50;
+ return `<button class="back" data-a="list">← Назад</button>
+ <p class="mut">Твой уровень</p><div class="num">${level()}</div><div class="bar"><i style="width:${xp()%50*2}%"></i></div>
+ <p class="mut" style="margin-top:8px">${left} опыта до следующего. Запись в нити: 10, итог: 15.</p>
+ <div class="stat"><div class="num">${hit===null?'—':hit+'%'}</div><p class="mut">${hit===null?'Чутьё появится после первого итога':'Чутьё: столько ожиданий сбылось. Уверен ты был в среднем на '+sure+'%'}</p></div>
+ <div class="stat"><div class="num">${open}</div><p class="mut">решений без итога</p></div>
+ <div class="stat"><div class="num">${longest}</div><p class="mut">записей в самой длинной нити</p></div>
+ <div class="dock"><button class="ghost" data-a="export">Сохранить копию</button><button class="ghost" data-a="import">Восстановить из копии</button></div>`}
+};
+function reminder(d){
+ const opts=[[1,'Завтра'],[3,'3 дня'],[7,'Неделю'],[30,'Месяц'],[0,'Не надо']];
+ return `<div class="field"><span>Спросить меня через${d&&d.remind?' (сейчас: '+new Date(d.remind).toLocaleDateString('ru-RU')+')':''}</span><div class="row wrap">${opts.map(([v,t])=>`<button class="pill${draft.days===v?' on':''}" data-a="days" data-v="${v}">${t}</button>`).join('')}</div></div>`}
+function render(){app.innerHTML=screens[view.name]()}
+const val=id=>document.getElementById(id).value.trim();
+function press(btn){[...btn.parentNode.children].forEach(b=>{b.classList.toggle('on',b===btn);b.setAttribute('aria-pressed',b===btn)})}
+
+app.addEventListener('input',e=>{if(e.target.id==='conf'){draft.conf=+e.target.value;document.getElementById('confv').textContent=draft.conf+'%'}});
+app.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-a]');if(!b)return;
+ const a=b.dataset.a,v=b.dataset.v,d=view.id&&find(view.id);
+ if(a==='list')go('list');
+ else if(a==='stats')go('stats');
+ else if(a==='open')go('detail',b.dataset.id);
+ else if(a==='new')go('form');
+ else if(a==='branch')go('form',null,{parent:d.id});
+ else if(a==='edit')go('form',d.id);
+ else if(a==='add')go('entry',d.id);
+ else if(a==='event')go('entry',d.id,{i:+b.dataset.i});
+ else if(a==='cancel')view.id?go('detail',view.id):view.parent?go('detail',view.parent):go('list');
+ else if(a==='sign'){draft.sign=+v;press(b)}
+ else if(a==='days'){draft.days=+v;press(b)}
+ else if(a==='pays'){const x=v==='1';d.pays=d.pays===x?null:x;save();render()}
+ else if(a==='result'){d.result=d.result===v?null:v;if(d.result)d.remind=null;save();render()}
+ else if(a==='save'){
+  const title=val('title');if(!title){document.getElementById('err').textContent='Напиши, что ты решил.';return}
+  const x=d||{id:uid(),created:Date.now(),events:[],pays:null,result:null,remind:null,parent:view.parent||null};
+  Object.assign(x,{title,why:val('why'),expect:val('expect'),conf:draft.conf});
+  if(draft.days!==null)x.remind=draft.days?Date.now()+draft.days*DAY:null;
+  if(!d)db.items.push(x);save();go('detail',x.id)}
+ else if(a==='saveev'){
+  const text=val('text');if(!text){document.getElementById('err').textContent='Напиши, что произошло.';return}
+  if(view.i!=null)Object.assign(d.events[view.i],{text,sign:draft.sign});
+  else{d.events.push({t:Date.now(),text,sign:draft.sign});d.remind=draft.days?Date.now()+draft.days*DAY:null}
+  save();go('detail',d.id)}
+ else if(a==='delev'){if(confirm('Удалить запись?')){d.events.splice(view.i,1);save();go('detail',d.id)}}
+ else if(a==='delete'){if(confirm('Удалить решение вместе со всей нитью?')){db.items=db.items.filter(x=>x.id!==d.id);save();go('list')}}
+ else if(a==='export')exportCopy();
+ else if(a==='import')document.getElementById('file').click();
+});
+async function exportCopy(){
+ const name='resheniya-'+new Date().toISOString().slice(0,10)+'.json';
+ const file=new File([JSON.stringify(db)],name,{type:'application/json'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+document.getElementById('file').addEventListener('change',async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const s=JSON.parse(await f.text());
+  const ok=Array.isArray(s.items)&&s.items.every(d=>/^[a-z0-9]+$/.test(d.id)&&typeof d.title==='string'&&Array.isArray(d.events)&&typeof d.created==='number');
+  if(!ok)throw 0;
+  s.items.forEach(d=>{d.conf=Number(d.conf)||0;d.events.forEach(x=>x.sign=Math.sign(Number(x.sign)||0))});
+  if(confirm('Заменить текущие записи копией? Решений в копии: '+s.items.length)){db=s;save();go('list')}
+ }catch(err){alert('Это не похоже на копию из этого приложения.')}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(view.name==='list'||view.name==='detail'))render()});
+navigator.storage?.persist?.();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+</script>
+</body>
+</html>
